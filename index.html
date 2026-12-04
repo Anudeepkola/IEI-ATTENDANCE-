@@ -54,9 +54,12 @@ input,textarea{background:var(--card);border:1px solid var(--bd);border-radius:1
 <textarea id="csv" class="hide" rows="8" readonly style="margin-top:8px"></textarea>
 </section>
 <section id="v3" class="hide">
+<div id="memberEdit">
 <div class="row"><input id="nm" placeholder="Add a member name"><button class="pri" id="add">Add</button></div>
 <textarea id="bulk" rows="4" placeholder="Or paste many names, one per line"></textarea>
 <div class="row" style="margin-top:8px"><button id="addb">Add all</button></div>
+</div>
+<div class="sum" id="memberNote"></div>
 <div class="card" id="mem"></div>
 </section>
 </section>
@@ -65,46 +68,125 @@ input,textarea{background:var(--card);border:1px solid var(--bd);border-radius:1
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,doc,collection,onSnapshot,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
 const app=initializeApp({apiKey:"AIzaSyB82AixXY4Yde3bkcWrXbEzqbs9rCwRP1w",authDomain:"iei-attendance.firebaseapp.com",projectId:"iei-attendance",storageBucket:"iei-attendance.firebasestorage.app",messagingSenderId:"308148261678",appId:"1:308148261678:web:4f1d7ab6e2d08f434220bf"});
 const auth=getAuth(app),db=getFirestore(app);
 const $=i=>document.getElementById(i);
-let members=[],days={},unsubs=[];
-const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let members=[],days={},unsubs=[],isAdmin=false;
+
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 $('date').value=today();
 
-$('go').onclick=async()=>{$('lerr').textContent='';try{await signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}catch(e){$('lerr').textContent='Wrong email or password.'}};
+$('go').onclick=async()=>{
+  $('lerr').textContent='';
+  try{await signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}
+  catch(e){$('lerr').textContent='Wrong email or password.'}
+};
 $('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
 $('out').onclick=()=>signOut(auth);
+
 const fail=()=>{$('aerr').textContent='No access. Ask the admin to add your email to the allowed list.'};
+
 onAuthStateChanged(auth,u=>{
- unsubs.forEach(f=>f());unsubs=[];members=[];days={};
- $('login').classList.toggle('hide',!!u);$('app').classList.toggle('hide',!u);
- if(!u)return;
- $('aerr').textContent='';
- unsubs.push(onSnapshot(doc(db,'meta','members'),s=>{members=s.exists()?s.data().list||[]:[];render()},fail));
- unsubs.push(onSnapshot(collection(db,'days'),s=>{days={};s.forEach(d=>days[d.id]=d.data().marks||{});render()},fail));
+  unsubs.forEach(f=>f());unsubs=[];members=[];days={};
+  isAdmin=!!u && (u.email||'').toLowerCase()==='anudeep1157@gmail.com';
+  $('login').classList.toggle('hide',!!u);
+  $('app').classList.toggle('hide',!u);
+  $('memberEdit').classList.toggle('hide',!isAdmin);
+  $('memberNote').textContent=isAdmin?'You are the admin. You can add and remove members.':'Only the admin can add or remove members.';
+  if(!u)return;
+  $('aerr').textContent='';
+  unsubs.push(onSnapshot(doc(db,'meta','members'),s=>{
+    members=s.exists()?s.data().list||[]:[];
+    render();
+  },fail));
+  unsubs.push(onSnapshot(collection(db,'days'),s=>{
+    days={};s.forEach(d=>days[d.id]=d.data().marks||{});
+    render();
+  },fail));
 });
 
-function show(n){['1','2','3'].forEach(k=>{$('v'+k).classList.toggle('hide',k!=n);$('t'+k).classList.toggle('on',k==n)});render()}
+function show(n){
+  ['1','2','3'].forEach(k=>{
+    $('v'+k).classList.toggle('hide',k!=n);
+    $('t'+k).classList.toggle('on',k==n);
+  });
+  render();
+}
 ['1','2','3'].forEach(k=>$('t'+k).onclick=()=>show(k));
+
 function render(){
- const d=$('date').value,rec=days[d]||{};let c=0;
- $('list').innerHTML=members.length?members.map((n,i)=>{const p=rec[n];if(p)c++;return `<div class="m${p?' p':''}" data-i="${i}"><span>${esc(n)}</span><span class="tag">${p?'Present':'Absent'}</span></div>`}).join(''):'<div class="m"><span class="tag">Add members in the Members tab first.</span></div>';
- $('sum').textContent=members.length?c+' of '+members.length+' present':'';
- const dates=Object.keys(days).sort(),tot=dates.length;
- $('rep').innerHTML=members.length?members.map(n=>{const p=dates.filter(x=>days[x][n]).length,pc=tot?Math.round(p*100/tot):0;return `<div class="m" style="cursor:default"><span>${esc(n)}</span><span class="pct${tot&&pc<75?' low':''}">${p}/${tot} · ${pc}%</span></div>`}).join(''):'<div class="m"><span class="tag">No members yet.</span></div>';
- $('mem').innerHTML=members.map((n,i)=>`<div class="m" style="cursor:default"><span>${esc(n)}</span><button class="del" data-d="${i}">Remove</button></div>`).join('');
+  const d=$('date').value,rec=days[d]||{};
+  let c=0;
+  $('list').innerHTML=members.length?members.map((n,i)=>{
+    const p=!!rec[n];if(p)c++;
+    return `<div class="m${p?' p':''}" data-i="${i}"><span>${esc(n)}</span><span class="tag">${p?'Present':'Absent'}</span></div>`;
+  }).join(''):'<div class="m"><span class="tag">Add members in the Members tab first.</span></div>';
+  $('sum').textContent=members.length?c+' of '+members.length+' present':'';
+
+  const dates=Object.keys(days).sort(),tot=dates.length;
+  $('rep').innerHTML=members.length?members.map(n=>{
+    const p=dates.filter(x=>days[x][n]).length,pc=tot?Math.round(p*100/tot):0;
+    return `<div class="m" style="cursor:default"><span>${esc(n)}</span><span class="pct${tot&&pc<75?' low':''}">${p}/${tot} · ${pc}%</span></div>`;
+  }).join(''):'<div class="m"><span class="tag">No members yet.</span></div>';
+
+  $('mem').innerHTML=members.map((n,i)=>
+    `<div class="m" style="cursor:default"><span>${esc(n)}</span>${isAdmin?`<button class="del" data-d="${i}">Remove</button>`:''}</div>`
+  ).join('');
 }
 $('date').onchange=render;
-$('list').onclick=e=>{const r=e.target.closest('.m');if(!r||r.dataset.i==null)return;const d=$('date').value,n=members[+r.dataset.i];setDoc(doc(db,'days',d),{marks:{[n]:!(days[d]||{})[n]}},{merge:true}).catch(fail)};
-$('all').onclick=()=>{const m={};members.forEach(n=>m[n]=true);setDoc(doc(db,'days',$('date').value),{marks:m},{merge:true}).catch(fail)};
-const saveMembers=l=>setDoc(doc(db,'meta','members'),{list:l}).catch(fail);
-const addNames=a=>{const l=members.slice();a.forEach(n=>{n=n.trim();if(n&&!l.includes(n))l.push(n)});saveMembers(l)};
-$('add').onclick=()=>{addNames([$('nm').value]);$('nm').value=''};
-$('addb').onclick=()=>{addNames($('bulk').value.split('\n'));$('bulk').value=''};
-$('mem').onclick=e=>{const i=e.target.dataset.d;if(i==null)return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tap again to confirm';return}const l=members.slice();l.splice(+i,1);saveMembers(l)};
-$('csvb').onclick=()=>{const dates=Object.keys(days).sort(),q=s=>'"'+s.replace(/"/g,'""')+'"';const L=[['Name',...dates,'Present','Percent'].map(q).join(',')];members.forEach(n=>{let p=0;const cells=dates.map(x=>{const v=days[x][n];if(v)p++;return v?'P':'A'});L.push([q(n),...cells,p,dates.length?Math.round(p*100/dates.length)+'%':'0%'].join(','))});const t=$('csv');t.value=L.join('\n');t.classList.remove('hide');t.select()};
+
+$('list').onclick=e=>{
+  const r=e.target.closest('.m');if(!r||r.dataset.i==null)return;
+  const d=$('date').value,n=members[+r.dataset.i];
+  setDoc(doc(db,'days',d),{marks:{[n]:!(days[d]||{})[n]}},{merge:true}).catch(fail);
+};
+$('all').onclick=()=>{
+  const m={};members.forEach(n=>m[n]=true);
+  setDoc(doc(db,'days',$('date').value),{marks:m},{merge:true}).catch(fail);
+};
+
+const saveMembers=l=>{
+  if(!isAdmin)return;
+  setDoc(doc(db,'meta','members'),{list:l}).catch(fail);
+};
+const addNames=a=>{
+  if(!isAdmin)return;
+  const l=members.slice();
+  a.forEach(n=>{
+    n=n.trim();
+    if(n&&!l.includes(n))l.push(n);
+  });
+  saveMembers(l);
+};
+$('add').onclick=()=>{
+  if(!isAdmin)return;
+  addNames([$('nm').value]);$('nm').value='';
+};
+$('addb').onclick=()=>{
+  if(!isAdmin)return;
+  addNames($('bulk').value.split('\n'));$('bulk').value='';
+};
+$('mem').onclick=e=>{
+  if(!isAdmin)return;
+  const i=e.target.dataset.d;if(i==null)return;
+  if(e.target.dataset.sure!=='1'){
+    e.target.dataset.sure='1';e.target.textContent='Tap again to confirm';return;
+  }
+  const l=members.slice();l.splice(+i,1);saveMembers(l);
+};
+
+$('csvb').onclick=()=>{
+  const dates=Object.keys(days).sort(),q=s=>'"'+s.replace(/"/g,'""')+'"';
+  const L=[['Name',...dates,'Present','Percent'].map(q).join(',')];
+  members.forEach(n=>{
+    let p=0;
+    const cells=dates.map(x=>{const v=days[x][n];if(v)p++;return v?'P':'A'});
+    L.push([q(n),...cells,p,dates.length?Math.round(p*100/dates.length)+'%':'0%'].join(','));
+  });
+  const t=$('csv');t.value=L.join('\n');t.classList.remove('hide');t.select();
+};
 </script>
 </body>
 </html>
