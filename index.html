@@ -1,95 +1,100 @@
-<!DOCTYPE html>  <html lang="en">  
-<head>  
-<meta charset="utf-8">  
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">  
-<title>Club Attendance</title>  
-<style>  
-:root{--bg:#f7f7f5;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#e2e2dc;--ac:#1f6feb;--ok:#1a7f4b;--okbg:#e3f5ea;--no:#b42318}  
-@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#212120;--tx:#f1f1ee;--mut:#a0a09a;--bd:#34342f;--ac:#5b9bff;--ok:#5dd490;--okbg:#17301f;--no:#ff7b72}}  
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}  
-main{max-width:640px;margin:0 auto;padding:16px}  
-h1{font-size:22px;margin:0}  
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}  
-.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}  
-button,input,textarea{font:inherit;color:var(--tx)}  
-button{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;cursor:pointer}  
-button.on,button.pri{background:var(--ac);border-color:var(--ac);color:#fff}  
-input,textarea{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%;box-sizing:border-box}  
-.row{display:flex;gap:8px;align-items:center;margin-bottom:10px}  
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}  
-.m{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--bd);cursor:pointer;user-select:none}  
-.m:last-child{border-bottom:0}.m.p{background:var(--okbg)}  
-.tag{font-size:13px;color:var(--mut)}.m.p .tag{color:var(--ok);font-weight:600}  
-.sum{color:var(--mut);margin:8px 2px}  
-.pct{font-variant-numeric:tabular-nums;font-weight:600}.low{color:var(--no)}  
-.del{border:0;background:none;color:var(--no);padding:4px 8px}  
-.err{color:var(--no);margin:8px 0}  
-.hide{display:none}  
-#login{max-width:340px;margin:12vh auto 0}#login input{margin-bottom:10px}  
-</style>  
-</head>  
-<body>  
-<main>  
-<section id="login">  
-<h1 style="margin-bottom:14px">Club Attendance</h1>  
-<input id="em" type="email" placeholder="Email" autocomplete="username">  
-<input id="pw" type="password" placeholder="Password" autocomplete="current-password">  
-<button class="pri" id="go" style="width:100%">Sign in</button>  
-<div class="err" id="lerr"></div>  
-</section>  <section id="app" class="hide">  
-<div class="top"><h1>Club Attendance</h1><button id="out">Log out</button></div>  
-<div class="err" id="aerr"></div>  
-<div class="tabs"><button id="t1" class="on">Take</button><button id="t2">Report</button><button id="t3">Members</button></div>  
-<section id="v1">  
-<div class="row"><input type="date" id="date"><button id="all">All present</button></div>  
-<div class="card" id="list"></div><div class="sum" id="sum"></div>  
-</section>  
-<section id="v2" class="hide">  
-<div class="card" id="rep"></div>  
-<div class="sum">Percent = days present ÷ days attendance was taken.</div>  
-<button id="csvb">Show CSV to copy</button>  
-<textarea id="csv" class="hide" rows="8" readonly style="margin-top:8px"></textarea>  
-</section>  
-<section id="v3" class="hide">  
-<div class="row"><input id="nm" placeholder="Add a member name"><button class="pri" id="add">Add</button></div>  
-<textarea id="bulk" rows="4" placeholder="Or paste many names, one per line"></textarea>  
-<div class="row" style="margin-top:8px"><button id="addb">Add all</button></div>  
-<div class="card" id="mem"></div>  
-</section>  
-</section>  
-</main>  
-<script type="module">  
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";  
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";  
-import {getFirestore,doc,collection,onSnapshot,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";  
-const app=initializeApp({apiKey:"AIzaSyB82AixXY4Yde3bkcWrXbEzqbs9rCwRP1w",authDomain:"iei-attendance.firebaseapp.com",projectId:"iei-attendance",storageBucket:"iei-attendance.firebasestorage.app",messagingSenderId:"308148261678",appId:"1:308148261678:web:4f1d7ab6e2d08f434220bf"});  
-const auth=getAuth(app),db=getFirestore(app);  
-const $=i=>document.getElementById(i);  
-let members=[],days={},unsubs=[];  
-const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));  
-const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};  
-$('date').value=today();  $('go').onclick=async()=>{$('lerr').textContent='';try{await signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}catch(e){$('lerr').textContent='Wrong email or password.'}};
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Club Attendance</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#e2e2dc;--ac:#1f6feb;--ok:#1a7f4b;--okbg:#e3f5ea;--no:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#212120;--tx:#f1f1ee;--mut:#a0a09a;--bd:#34342f;--ac:#5b9bff;--ok:#5dd490;--okbg:#17301f;--no:#ff7b72}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}
+button,input,textarea{font:inherit;color:var(--tx)}
+button{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;cursor:pointer}
+button.on,button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+input,textarea{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%;box-sizing:border-box}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.m{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--bd);cursor:pointer;user-select:none}
+.m:last-child{border-bottom:0}.m.p{background:var(--okbg)}
+.tag{font-size:13px;color:var(--mut)}.m.p .tag{color:var(--ok);font-weight:600}
+.sum{color:var(--mut);margin:8px 2px}
+.pct{font-variant-numeric:tabular-nums;font-weight:600}.low{color:var(--no)}
+.del{border:0;background:none;color:var(--no);padding:4px 8px}
+.err{color:var(--no);margin:8px 0}
+.hide{display:none}
+#login{max-width:340px;margin:12vh auto 0}#login input{margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+<section id="login">
+<h1 style="margin-bottom:14px">Club Attendance</h1>
+<input id="em" type="email" placeholder="Email" autocomplete="username">
+<input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+<button class="pri" id="go" style="width:100%">Sign in</button>
+<div class="err" id="lerr"></div>
+</section>
+
+<section id="app" class="hide">
+<div class="top"><h1>Club Attendance</h1><button id="out">Log out</button></div>
+<div class="err" id="aerr"></div>
+<div class="tabs"><button id="t1" class="on">Take</button><button id="t2">Report</button><button id="t3">Members</button></div>
+<section id="v1">
+<div class="row"><input type="date" id="date"><button id="all">All present</button></div>
+<div class="card" id="list"></div><div class="sum" id="sum"></div>
+</section>
+<section id="v2" class="hide">
+<div class="card" id="rep"></div>
+<div class="sum">Percent = days present ÷ days attendance was taken.</div>
+<button id="csvb">Show CSV to copy</button>
+<textarea id="csv" class="hide" rows="8" readonly style="margin-top:8px"></textarea>
+</section>
+<section id="v3" class="hide">
+<div class="row"><input id="nm" placeholder="Add a member name"><button class="pri" id="add">Add</button></div>
+<textarea id="bulk" rows="4" placeholder="Or paste many names, one per line"></textarea>
+<div class="row" style="margin-top:8px"><button id="addb">Add all</button></div>
+<div class="card" id="mem"></div>
+</section>
+</section>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,collection,onSnapshot,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyB82AixXY4Yde3bkcWrXbEzqbs9rCwRP1w",authDomain:"iei-attendance.firebaseapp.com",projectId:"iei-attendance",storageBucket:"iei-attendance.firebasestorage.app",messagingSenderId:"308148261678",appId:"1:308148261678:web:4f1d7ab6e2d08f434220bf"});
+const auth=getAuth(app),db=getFirestore(app);
+const $=i=>document.getElementById(i);
+let members=[],days={},unsubs=[];
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+$('date').value=today();
+
+$('go').onclick=async()=>{$('lerr').textContent='';try{await signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}catch(e){$('lerr').textContent='Wrong email or password.'}};
 $('pw').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
 $('out').onclick=()=>signOut(auth);
 const fail=()=>{$('aerr').textContent='No access. Ask the admin to add your email to the allowed list.'};
 onAuthStateChanged(auth,u=>{
-unsubs.forEach(f=>f());unsubs=[];members=[];days={};
-$('login').classList.toggle('hide',!!u);$('app').classList.toggle('hide',!u);
-if(!u)return;
-$('aerr').textContent='';
-unsubs.push(onSnapshot(doc(db,'meta','members'),s=>{members=s.exists()?s.data().list||[]:[];render()},fail));
-unsubs.push(onSnapshot(collection(db,'days'),s=>{days={};s.forEach(d=>days[d.id]=d.data().marks||{});render()},fail));
+ unsubs.forEach(f=>f());unsubs=[];members=[];days={};
+ $('login').classList.toggle('hide',!!u);$('app').classList.toggle('hide',!u);
+ if(!u)return;
+ $('aerr').textContent='';
+ unsubs.push(onSnapshot(doc(db,'meta','members'),s=>{members=s.exists()?s.data().list||[]:[];render()},fail));
+ unsubs.push(onSnapshot(collection(db,'days'),s=>{days={};s.forEach(d=>days[d.id]=d.data().marks||{});render()},fail));
 });
 
 function show(n){['1','2','3'].forEach(k=>{$('v'+k).classList.toggle('hide',k!=n);$('t'+k).classList.toggle('on',k==n)});render()}
 ['1','2','3'].forEach(k=>$('t'+k).onclick=()=>show(k));
 function render(){
-const d=$('date').value,rec=days[d]||{};let c=0;
-$('list').innerHTML=members.length?members.map((n,i)=>{const p=rec[n];if(p)c++;return <div class="m${p?' p':''}" data-i="${i}"><span>${esc(n)}</span><span class="tag">${p?'Present':'Absent'}</span></div>}).join(''):'<div class="m"><span class="tag">Add members in the Members tab first.</span></div>';
-$('sum').textContent=members.length?c+' of '+members.length+' present':'';
-const dates=Object.keys(days).sort(),tot=dates.length;
-$('rep').innerHTML=members.length?members.map(n=>{const p=dates.filter(x=>days[x][n]).length,pc=tot?Math.round(p100/tot):0;return <div class="m" style="cursor:default"><span>${esc(n)}</span><span class="pct${tot&&pc<75?' low':''}">${p}/${tot} · ${pc}%</span></div>}).join(''):'<div class="m"><span class="tag">No members yet.</span></div>';
-$('mem').innerHTML=members.map((n,i)=><div class="m" style="cursor:default"><span>${esc(n)}</span><button class="del" data-d="${i}">Remove</button></div>).join('');
+ const d=$('date').value,rec=days[d]||{};let c=0;
+ $('list').innerHTML=members.length?members.map((n,i)=>{const p=rec[n];if(p)c++;return `<div class="m${p?' p':''}" data-i="${i}"><span>${esc(n)}</span><span class="tag">${p?'Present':'Absent'}</span></div>`}).join(''):'<div class="m"><span class="tag">Add members in the Members tab first.</span></div>';
+ $('sum').textContent=members.length?c+' of '+members.length+' present':'';
+ const dates=Object.keys(days).sort(),tot=dates.length;
+ $('rep').innerHTML=members.length?members.map(n=>{const p=dates.filter(x=>days[x][n]).length,pc=tot?Math.round(p*100/tot):0;return `<div class="m" style="cursor:default"><span>${esc(n)}</span><span class="pct${tot&&pc<75?' low':''}">${p}/${tot} · ${pc}%</span></div>`}).join(''):'<div class="m"><span class="tag">No members yet.</span></div>';
+ $('mem').innerHTML=members.map((n,i)=>`<div class="m" style="cursor:default"><span>${esc(n)}</span><button class="del" data-d="${i}">Remove</button></div>`).join('');
 }
 $('date').onchange=render;
 $('list').onclick=e=>{const r=e.target.closest('.m');if(!r||r.dataset.i==null)return;const d=$('date').value,n=members[+r.dataset.i];setDoc(doc(db,'days',d),{marks:{[n]:!(days[d]||{})[n]}},{merge:true}).catch(fail)};
@@ -99,8 +104,7 @@ const addNames=a=>{const l=members.slice();a.forEach(n=>{n=n.trim();if(n&&!l.inc
 $('add').onclick=()=>{addNames([$('nm').value]);$('nm').value=''};
 $('addb').onclick=()=>{addNames($('bulk').value.split('\n'));$('bulk').value=''};
 $('mem').onclick=e=>{const i=e.target.dataset.d;if(i==null)return;if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tap again to confirm';return}const l=members.slice();l.splice(+i,1);saveMembers(l)};
-$('csvb').onclick=()=>{const dates=Object.keys(days).sort(),q=s=>'"'+s.replace(/"/g,'""')+'"';const L=[['Name',...dates,'Present','Percent'].map(q).join(',')];members.forEach(n=>{let p=0;const cells=dates.map(x=>{const v=days[x][n];if(v)p++;return v?'P':'A'});L.push([q(n),...cells,p,dates.length?Math.round(p100/dates.length)+'%':'0%'].join(','))});const t=$('csv');t.value=L.join('\n');t.classList.remove('hide');t.select()};
+$('csvb').onclick=()=>{const dates=Object.keys(days).sort(),q=s=>'"'+s.replace(/"/g,'""')+'"';const L=[['Name',...dates,'Present','Percent'].map(q).join(',')];members.forEach(n=>{let p=0;const cells=dates.map(x=>{const v=days[x][n];if(v)p++;return v?'P':'A'});L.push([q(n),...cells,p,dates.length?Math.round(p*100/dates.length)+'%':'0%'].join(','))});const t=$('csv');t.value=L.join('\n');t.classList.remove('hide');t.select()};
 </script>
-
-</body>  
+</body>
 </html>
